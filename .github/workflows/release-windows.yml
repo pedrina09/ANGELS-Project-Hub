@@ -25,6 +25,29 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Remove UTF-8 BOM from JSON files
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path . -Filter "*.json" -Recurse -File |
+            Where-Object { $_.FullName -notmatch '\\.git\\' } |
+            ForEach-Object {
+              $bytes = [System.IO.File]::ReadAllBytes($_.FullName)
+              if ($bytes.Length -ge 3 -and
+                  $bytes[0] -eq 239 -and
+                  $bytes[1] -eq 187 -and
+                  $bytes[2] -eq 191) {
+                [System.IO.File]::WriteAllBytes(
+                  $_.FullName,
+                  $bytes[3..($bytes.Length - 1)]
+                )
+                Write-Host "Removed BOM: $($_.FullName)"
+              }
+            }
+
+      - name: Build and publish Windows installer
+        run: npm run release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and publish Windows installer
         run: npm run release
         env:
