@@ -5,7 +5,12 @@ const fs = require("fs");
 const { autoUpdater } = require("electron-updater");
 
 const DATA_ROOT = process.env.ANGELS_DATA_DIR || "D:\\AI-Companion\\ANGELS";
-const RELEASE_CONFIG = require("../package.json").build.publish[0];
+const BUILD_CONFIG = require("../package.json").build || {};
+const PUBLISH_CONFIG = BUILD_CONFIG.publish;
+
+const RELEASE_CONFIG = Array.isArray(PUBLISH_CONFIG)
+  ? (PUBLISH_CONFIG[0] || {})
+  : (PUBLISH_CONFIG || {});
 const UPDATE_OWNER = process.env.ANGELS_UPDATE_OWNER || RELEASE_CONFIG.owner;
 const UPDATE_REPO = process.env.ANGELS_UPDATE_REPO || RELEASE_CONFIG.repo;
 
@@ -90,7 +95,9 @@ function setupUpdater() {
     console.error("ANGELS updater:", error);
   });
 
-  if (UPDATE_OWNER === "YOUR_GITHUB_USERNAME" || !UPDATE_OWNER || !UPDATE_REPO) {
+  if (!UPDATE_OWNER || !UPDATE_REPO || UPDATE_OWNER === "YOUR_GITHUB_USERNAME") {
+  return { configured: false };
+}
     console.log("ANGELS updater is waiting for its GitHub release repository to be configured.");
     return;
   }
