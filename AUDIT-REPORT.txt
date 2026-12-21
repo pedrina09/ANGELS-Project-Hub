@@ -1,31 +1,33 @@
-ANGELS Project Hub - source audit and repair
+ANGELS Project Hub — 1.0.5 update audit
 
-Changes made
-1. Replaced src/main.js with a complete, syntax-validated implementation.
-   - Safely reads build.publish whether it is an array or an object.
-   - Handles missing publisher fields without crashing at startup.
-   - Keeps D:\AI-Companion\ANGELS as the default persistent data location.
-   - Creates data directories before setting Electron paths.
-   - Guards updater startup so it runs only in a packaged app with a valid GitHub feed.
-   - Handles update download/check failures without crashing the app.
-   - Keeps the existing IPC channel names used by preload.js.
-2. Rebuilt the GitHub Actions workflow.
-   - Uses npm install because the supplied archive did not contain package-lock.json; npm ci would fail without a lockfile.
-   - Removes UTF-8 BOM from JSON files after dependency installation.
-   - Runs node --check on main.js and preload.js before packaging.
-   - Publishes with the repository GITHUB_TOKEN.
-3. Set package.json publisher to pedrina09/ANGELS-Project-Hub and version to 1.0.3.
-4. Updated release scripts to write package.json as UTF-8 without BOM.
-5. Retained the original ANGELS index.html and assets unchanged.
+Changes in this release
+1. Migrated all 90 mission display titles in the app, preserving mission IDs, order, storyline assignments and summaries.
+2. Mission 20 remains exactly: WORK HARDER, NOT SMARTER.
+3. Migrated exact mission-title references throughout the app's bundled Bible copy. The external Master World Bible file was not modified.
+4. Removed the browser/PWA install prompt and the “Saved in this browser” status. This package is the Windows Electron desktop app.
+5. Replaced browser-specific save wording with local-PC wording.
+6. Tightened the overview and search microcopy; no mission premises or other world data were rewritten.
+7. Expanded global search to index every field in mission, character, business and section records, the complete bundled Bible text, and local reviews, notes, tasks, favourites, recent items and activity.
+8. Repaired two missing workspace backup functions (`exportWorkspace` and `importWorkspace`) that were referenced by buttons and startup exports but absent from this package.
+9. Bumped the app version to 1.0.5 and prepared the controlled GitHub deployment script.
 
 Validation performed
-- node --check src/main.js: passed
-- node --check src/preload.js: passed
-- node --check extracted inline JavaScript from index.html: passed
-- package.json JSON parse and GitHub publisher configuration: passed
+- 90 mission records parsed; all 90 IDs retained.
+- Mission 20 title exact-match verified.
+- All other 89 titles differ from their prior titles.
+- 91 character records, 70 businesses and 892 indexed Bible sections retained.
+- JavaScript extracted from index.html passes node --check.
+- src/main.js and src/preload.js pass node --check.
+- package.json parses and reports version 1.0.5.
+- Browser install/PWA UI and handlers are absent.
+- Static audit of navigation, quick actions, review, favourites, task, export/import, theme, text-size and modal handlers completed.
+- Every inline button/form handler and every window-exported function resolves to a defined function; no missing click handlers remain.
 
-Important limitations
-- This is a source-level audit and static validation, not a full Windows installer execution test.
-- The supplied ZIP is the V2 project snapshot, not a fresh export of the current GitHub main branch. It did not contain package-lock.json.
-- Before releasing, reconcile these corrected files with the current repository. Do not overwrite the current repository wholesale with this snapshot.
-- The updater's end-to-end installation flow still requires a successful Windows release and an installed-app test against a later version.
+Not yet verified
+- A full interactive Chromium/Electron smoke run could not be completed in this environment because Chromium navigation is blocked by the execution environment.
+- Windows NSIS installer build, installed-app launch and auto-update flow require the Windows GitHub Actions runner and a real installed-app test.
+- GitHub deployment was not run here: this environment has no GitHub CLI/PowerShell session or authenticated repository write connection. The included script clones the existing repository, preserves its history, applies the update and pushes tag v1.0.5; GitHub Actions then builds the Windows installer.
+
+Data safety
+- D:\AI-Companion\ANGELS and the user's existing local app data are not included in this package and are not modified by the deployment script.
+- The external ANGELS_MASTER_WORLD_BIBLE_13.txt file is unchanged.

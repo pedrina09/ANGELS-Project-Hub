@@ -1,0 +1,9 @@
+ANGELS PROJECT HUB — VERSION 1.0.5
+
+- New names for all 90 missions. Mission 20 remains “WORK HARDER, NOT SMARTER”.
+- Mission IDs, order, storyline assignments, summaries and all non-title project records are retained.
+- Global search now covers the complete bundled Bible, all project records and personal workspace data.
+- Removed the browser-install prompt and browser-specific save status.
+- Refined a few interface labels and descriptions to be more direct and less generic.
+
+To publish this update, run DEPLOY-ANGELS-1.0.5.ps1 from the extracted package folder on Windows. The script requires Git, Node.js/npm, GitHub CLI and an authenticated account with write access to pedrina09/ANGELS-Project-Hub.
