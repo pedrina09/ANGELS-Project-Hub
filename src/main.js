@@ -19,6 +19,13 @@ const DATA_ROOT = process.env.ANGELS_DATA_DIR || 'D:\\AI-Companion\\ANGELS';
 let mainWindow = null;
 let updateCheckStarted = false;
 let storageReady = false;
+let updateDownloaded = false;
+
+function publishUpdateStatus(status) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("angels:update-status", status);
+  }
+}
 
 function initialiseStorage() {
   try {
@@ -78,43 +85,41 @@ function updaterConfigured() {
 function setupUpdater() {
   if (!app.isPackaged || !updaterConfigured()) return;
 
-  autoUpdater.autoDownload = false;
-  autoUpdater.autoInstallOnAppQuit = true;
+  // Download in the background. Installation is always user-initiated.
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowPrerelease = false;
+  autoUpdater.allowDowngrade = false;
 
-  autoUpdater.on('update-available', async info => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    const answer = await dialog.showMessageBox(mainWindow, {
-      type: 'info',
-      buttons: ['Download update', 'Not now'],
-      defaultId: 0,
-      cancelId: 1,
-      title: 'ANGELS update available',
-      message: `ANGELS ${info.version} is available.`,
-      detail: 'Download and install this update? Your project data and settings will be kept.'
-    });
-    if (answer.response === 0) {
-      try { await autoUpdater.downloadUpdate(); }
-      catch (error) { console.error('ANGELS update download failed:', error); }
-    }
+  autoUpdater.on('checking-for-update', () => {
+    publishUpdateStatus({ state: 'checking' });
   });
 
-  autoUpdater.on('update-downloaded', async info => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    const answer = await dialog.showMessageBox(mainWindow, {
-      type: 'info',
-      buttons: ['Restart and update', 'Later'],
-      defaultId: 0,
-      cancelId: 1,
-      title: 'ANGELS update ready',
-      message: `ANGELS ${info.version} has been downloaded.`,
-      detail: 'Restart ANGELS to finish installing the update.'
+  autoUpdater.on('update-available', info => {
+    publishUpdateStatus({ state: 'available', version: info.version });
+  });
+
+  autoUpdater.on('update-not-available', info => {
+    publishUpdateStatus({ state: 'current', version: info.version });
+  });
+
+  autoUpdater.on('download-progress', progress => {
+    publishUpdateStatus({
+      state: 'downloading',
+      percent: Math.max(0, Math.min(100, Math.round(progress.percent || 0))),
+      transferred: progress.transferred || 0,
+      total: progress.total || 0
     });
-    if (answer.response === 0) autoUpdater.quitAndInstall();
+  });
+
+  autoUpdater.on('update-downloaded', info => {
+    updateDownloaded = true;
+    publishUpdateStatus({ state: 'downloaded', version: info.version });
   });
 
   autoUpdater.on('error', error => {
     console.error('ANGELS updater error:', error);
+    publishUpdateStatus({ state: 'error', message: String(error && error.message ? error.message : error) });
   });
 
   if (!updateCheckStarted) {
@@ -123,9 +128,10 @@ function setupUpdater() {
       if (!app.isQuitting) {
         autoUpdater.checkForUpdates().catch(error => {
           console.error('ANGELS update check failed:', error);
+          publishUpdateStatus({ state: 'error', message: String(error && error.message ? error.message : error) });
         });
       }
-    }, 3500);
+    }, 5000);
   }
 }
 
@@ -136,8 +142,15 @@ ipcMain.handle('angels:check-updates', async () => {
     const result = await autoUpdater.checkForUpdates();
     return { configured: true, version: result?.updateInfo?.version || null };
   } catch (error) {
+    publishUpdateStatus({ state: 'error', message: String(error && error.message ? error.message : error) });
     return { configured: true, error: String(error) };
   }
+});
+
+ipcMain.handle('angels:install-update', () => {
+  if (!updateDownloaded) return { installed: false };
+  setImmediate(() => autoUpdater.quitAndInstall(false, true));
+  return { installed: true };
 });
 
 app.whenReady().then(() => {

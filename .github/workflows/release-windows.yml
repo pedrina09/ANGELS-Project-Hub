@@ -4,10 +4,13 @@ on:
   push:
     tags:
       - 'v*.*.*'
-  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: angels-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -20,31 +23,61 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
 
-      - name: Remove UTF-8 BOM from JSON files
+      - name: Validate source and tag version
         shell: pwsh
         run: |
-          $files = Get-ChildItem -Path . -Filter '*.json' -Recurse -File |
-            Where-Object { $_.FullName -notmatch '[\\/](\.git|release|dist)[\\/]' }
-          foreach ($file in $files) {
-            $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
-            if ($bytes.Length -ge 3 -and $bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191) {
-              $clean = New-Object byte[] ($bytes.Length - 3)
-              [Array]::Copy($bytes, 3, $clean, 0, $clean.Length)
-              [System.IO.File]::WriteAllBytes($file.FullName, $clean)
-              Write-Host "Removed UTF-8 BOM: $($file.FullName)"
-            }
-          }
-
-      - name: Validate JavaScript syntax
-        run: |
+          $ErrorActionPreference = 'Stop'
           node --check src/main.js
+          if ($LASTEXITCODE -ne 0) { throw 'main.js syntax check failed' }
           node --check src/preload.js
+          if ($LASTEXITCODE -ne 0) { throw 'preload.js syntax check failed' }
+          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tagVersion = $env:GITHUB_REF_NAME -replace '^v', ''
+          if ($packageVersion -ne $tagVersion) { throw "package.json version $packageVersion does not match tag $tagVersion" }
 
-      - name: Build and publish Windows installer
+      - name: Build installer and updater metadata (no publishing)
         run: npm run release
+
+      - name: Verify all updater artifacts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $installerName = "ANGELS-Project-Hub-Setup-$version.exe"
+          $required = @(
+            "release/$installerName",
+            "release/$installerName.blockmap",
+            'release/latest.yml'
+          )
+          foreach ($file in $required) {
+            if (!(Test-Path $file)) { throw "Required update artifact missing: $file" }
+          }
+          $embeddedConfig = 'release/win-unpacked/resources/app-update.yml'
+          if (!(Test-Path $embeddedConfig)) { throw 'Packaged app-update.yml is missing from resources' }
+          $embedded = Get-Content $embeddedConfig -Raw
+          if ($embedded -notmatch 'provider:\s*github' -or $embedded -notmatch 'owner:\s*pedrina09' -or $embedded -notmatch 'repo:\s*ANGELS-Project-Hub') { throw 'Packaged app-update.yml points to the wrong update repository' }
+          $manifest = Get-Content 'release/latest.yml' -Raw
+          if ($manifest -notmatch "(?m)^version:\s*$([regex]::Escape($version))\s*$") { throw 'latest.yml version does not match package.json' }
+          if ($manifest -notmatch '(?m)^files:') { throw 'latest.yml has no files list' }
+          if ($manifest -notmatch '(?m)^\s+sha512:') { throw 'latest.yml has no SHA-512 checksum' }
+          Write-Host 'Installer, blockmap and electron-builder latest.yml verified.'
+
+      - name: Publish one complete GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ANGELS Project Hub v${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          make_latest: true
+          fail_on_unmatched_files: true
+          files: |
+            release/ANGELS-Project-Hub-Setup-*.exe
+            release/ANGELS-Project-Hub-Setup-*.exe.blockmap
+            release/latest.yml
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

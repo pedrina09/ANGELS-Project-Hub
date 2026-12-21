@@ -407,6 +407,8 @@ body{font-size:1rem;zoom:var(--app-scale,1)}
     <div class="top-actions">
       <input class="search" id="globalSearch" aria-label="Search the project" placeholder="Search the project…">
       <button type="button" class="btn secondary" id="openCommandPalette" title="Command palette (Ctrl+K)">Quick actions</button>
+      <button type="button" class="btn secondary" id="updateButton" title="Check for ANGELS updates">Check for updates</button>
+      <span id="updateStatus" class="small muted" aria-live="polite" role="status"></span>
       <select id="themeMode" aria-label="Appearance" title="Appearance">
         <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
       </select>
@@ -762,6 +764,50 @@ async function initPersistence(){
   const status=document.getElementById("saveStatus");
   if(status)status.textContent="Saved";
 }
+
+// Desktop updater controls. Downloads happen in the background; restart is explicit.
+(function initialiseDesktopUpdater(){
+  if (!window.angelsDesktop) return;
+  const button = document.getElementById('updateButton');
+  const status = document.getElementById('updateStatus');
+  if (!button || !status) return;
+  let updateReady = false;
+  const setStatus = (message) => { status.textContent = message; };
+
+  window.angelsDesktop.onUpdateStatus((event) => {
+    if (!event || !event.state) return;
+    if (event.state === 'checking') setStatus('Checking for updates…');
+    else if (event.state === 'available') setStatus(`Update ${event.version} found — downloading…`);
+    else if (event.state === 'downloading') setStatus(`Downloading update… ${event.percent}%`);
+    else if (event.state === 'downloaded') {
+      updateReady = true;
+      button.textContent = 'Restart to update';
+      button.classList.remove('secondary');
+      setStatus(`ANGELS ${event.version} is ready to install.`);
+    } else if (event.state === 'current') setStatus('ANGELS is up to date.');
+    else if (event.state === 'error') setStatus(`Update check failed: ${event.message || 'Unknown error'}`);
+  });
+
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      if (updateReady) {
+        setStatus('Restarting ANGELS to install the update…');
+        await window.angelsDesktop.installUpdate();
+        return;
+      }
+      setStatus('Checking for updates…');
+      const result = await window.angelsDesktop.checkForUpdates();
+      if (!result || !result.configured) setStatus('Automatic updates are available in the installed Windows app.');
+      else if (result.error) setStatus(`Update check failed: ${result.error}`);
+      else if (!result.version) setStatus('Update check started…');
+    } catch (error) {
+      setStatus(`Update check failed: ${error.message || error}`);
+    } finally {
+      if (!updateReady) button.disabled = false;
+    }
+  });
+})();
 
 initTextScale();
 initTheme();
