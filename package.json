@@ -1,0 +1,64 @@
+﻿{
+    "name":  "angels-project-hub",
+    "version":  "1.0.0",
+    "description":  "ANGELS game development project hub",
+    "main":  "src/main.js",
+    "author":  "ANGELS",
+    "license":  "UNLICENSED",
+    "scripts":  {
+                    "start":  "electron .",
+                    "dist":  "electron-builder --win nsis",
+                    "release":  "electron-builder --win nsis --publish always"
+                },
+    "devDependencies":  {
+                            "electron":  "45.8.2",
+                            "electron-builder":  "26.18.0"
+                        },
+    "dependencies":  {
+                         "electron-updater":  "6.6.2"
+                     },
+    "build":  {
+                  "appId":  "com.angels.projecthub",
+                  "productName":  "ANGELS Project Hub",
+                  "asar":  true,
+                  "directories":  {
+                                      "output":  "release",
+                                      "buildResources":  "assets"
+                                  },
+                  "files":  [
+                                "src/**/*",
+                                "index.html",
+                                "package.json"
+                            ],
+                  "win":  {
+                              "target":  [
+                                             {
+                                                 "target":  "nsis",
+                                                 "arch":  [
+                                                              "x64"
+                                                          ]
+                                             }
+                                         ],
+                              "artifactName":  "ANGELS-Project-Hub-Setup-${version}.${ext}",
+                              "icon":  "assets/icon.ico",
+                              "verifyUpdateCodeSignature":  false
+                          },
+                  "nsis":  {
+                               "oneClick":  false,
+                               "perMachine":  false,
+                               "allowToChangeInstallationDirectory":  true,
+                               "createDesktopShortcut":  true,
+                               "createStartMenuShortcut":  true,
+                               "shortcutName":  "ANGELS Project Hub",
+                               "deleteAppDataOnUninstall":  false
+                           },
+                  "publish":  [
+                                  {
+                                      "provider":  "github",
+                                      "owner":  "pedrina09",
+                                      "repo":  "ANGELS-Project-Hub",
+                                      "releaseType":  "release"
+                                  }
+                              ]
+              }
+}

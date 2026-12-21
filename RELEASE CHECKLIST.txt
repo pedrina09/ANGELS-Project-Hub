@@ -1,0 +1,14 @@
+FIRST RELEASE
+- Run CREATE PUBLIC RELEASE.ps1 from a fresh extracted folder
+- Confirm public GitHub repository was created
+- Confirm source and tag v1.0.0 were pushed
+- Confirm GitHub Actions build succeeds
+- Confirm GitHub Release contains Setup.exe and latest.yml
+- Install on Windows and test startup/update check
+
+FUTURE RELEASE
+- Preserve the GitHub repository and project folder
+- Increase package.json version through NEW RELEASE.ps1
+- Push the version tag
+- Confirm Actions build and GitHub Release
+- Launch installed app and accept update prompt

@@ -1,0 +1,9 @@
+{
+  "provider": "github",
+  "repository": "ANGELS-Project-Hub",
+  "visibility": "public",
+  "release_tag_pattern": "v*.*.*",
+  "update_security": "HTTPS transport and SHA-512 artifact checksum using stable electron-builder v26",
+  "data_directory": "D:\\\\AI-Companion\\\\ANGELS",
+  "first_release": "v1.0.0"
+}
