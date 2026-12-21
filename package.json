@@ -1,6 +1,6 @@
 ﻿{
     "name":  "angels-project-hub",
-    "version":  "1.0.1",
+    "version":  "1.0.2",
     "description":  "ANGELS game development project hub",
     "main":  "src/main.js",
     "author":  "ANGELS",
