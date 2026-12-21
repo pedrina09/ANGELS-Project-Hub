@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 $Repo = "ANGELS-Project-Hub"
 $VersionTag = "v1.0.0"
 $Description = "ANGELS game development project hub"
@@ -53,7 +53,9 @@ $PackagePath = Join-Path $PSScriptRoot "package.json"
 $Package = Get-Content $PackagePath -Raw | ConvertFrom-Json
 $Package.build.publish[0].owner = $Owner
 $Package.build.publish[0].repo = $Repo
-$Package | ConvertTo-Json -Depth 40 | Set-Content $PackagePath -Encoding UTF8
+$packageJson = $Package | ConvertTo-Json -Depth 40
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($PackagePath, $packageJson + [Environment]::NewLine, $utf8NoBom)
 
 $GitIgnore = @"
 node_modules/

@@ -1,4 +1,4 @@
-﻿param([Parameter(Mandatory=$true)][string]$Version)
+param([Parameter(Mandatory=$true)][string]$Version)
 $ErrorActionPreference = "Stop"
 
 function Invoke-Native {
@@ -24,7 +24,9 @@ if ([version]$Version -le [version]$package.version) {
     throw "New version must be higher than current version $($package.version)."
 }
 $package.version = $Version
-$package | ConvertTo-Json -Depth 40 | Set-Content $packagePath -Encoding UTF8
+$json = $package | ConvertTo-Json -Depth 40
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($packagePath, $json + [Environment]::NewLine, $utf8NoBom)
 
 Push-Location $PSScriptRoot
 try {

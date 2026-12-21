@@ -3,7 +3,7 @@ name: Build and publish ANGELS for Windows
 on:
   push:
     tags:
-      - "v*.*.*"
+      - 'v*.*.*'
   workflow_dispatch:
 
 permissions:
@@ -20,34 +20,30 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: Remove UTF-8 BOM from JSON files
         shell: pwsh
         run: |
-          Get-ChildItem -Path . -Filter "*.json" -Recurse -File |
-            Where-Object { $_.FullName -notmatch '\\.git\\' } |
-            ForEach-Object {
-              $bytes = [System.IO.File]::ReadAllBytes($_.FullName)
-              if ($bytes.Length -ge 3 -and
-                  $bytes[0] -eq 239 -and
-                  $bytes[1] -eq 187 -and
-                  $bytes[2] -eq 191) {
-                [System.IO.File]::WriteAllBytes(
-                  $_.FullName,
-                  $bytes[3..($bytes.Length - 1)]
-                )
-                Write-Host "Removed BOM: $($_.FullName)"
-              }
+          $files = Get-ChildItem -Path . -Filter '*.json' -Recurse -File |
+            Where-Object { $_.FullName -notmatch '[\\/](\.git|release|dist)[\\/]' }
+          foreach ($file in $files) {
+            $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+            if ($bytes.Length -ge 3 -and $bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191) {
+              $clean = New-Object byte[] ($bytes.Length - 3)
+              [Array]::Copy($bytes, 3, $clean, 0, $clean.Length)
+              [System.IO.File]::WriteAllBytes($file.FullName, $clean)
+              Write-Host "Removed UTF-8 BOM: $($file.FullName)"
             }
+          }
 
-      - name: Build and publish Windows installer
-        run: npm run release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Validate JavaScript syntax
+        run: |
+          node --check src/main.js
+          node --check src/preload.js
+
       - name: Build and publish Windows installer
         run: npm run release
         env:

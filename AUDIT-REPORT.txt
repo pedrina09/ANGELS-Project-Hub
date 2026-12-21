@@ -1,0 +1,31 @@
+ANGELS Project Hub - source audit and repair
+
+Changes made
+1. Replaced src/main.js with a complete, syntax-validated implementation.
+   - Safely reads build.publish whether it is an array or an object.
+   - Handles missing publisher fields without crashing at startup.
+   - Keeps D:\AI-Companion\ANGELS as the default persistent data location.
+   - Creates data directories before setting Electron paths.
+   - Guards updater startup so it runs only in a packaged app with a valid GitHub feed.
+   - Handles update download/check failures without crashing the app.
+   - Keeps the existing IPC channel names used by preload.js.
+2. Rebuilt the GitHub Actions workflow.
+   - Uses npm install because the supplied archive did not contain package-lock.json; npm ci would fail without a lockfile.
+   - Removes UTF-8 BOM from JSON files after dependency installation.
+   - Runs node --check on main.js and preload.js before packaging.
+   - Publishes with the repository GITHUB_TOKEN.
+3. Set package.json publisher to pedrina09/ANGELS-Project-Hub and version to 1.0.3.
+4. Updated release scripts to write package.json as UTF-8 without BOM.
+5. Retained the original ANGELS index.html and assets unchanged.
+
+Validation performed
+- node --check src/main.js: passed
+- node --check src/preload.js: passed
+- node --check extracted inline JavaScript from index.html: passed
+- package.json JSON parse and GitHub publisher configuration: passed
+
+Important limitations
+- This is a source-level audit and static validation, not a full Windows installer execution test.
+- The supplied ZIP is the V2 project snapshot, not a fresh export of the current GitHub main branch. It did not contain package-lock.json.
+- Before releasing, reconcile these corrected files with the current repository. Do not overwrite the current repository wholesale with this snapshot.
+- The updater's end-to-end installation flow still requires a successful Windows release and an installed-app test against a later version.

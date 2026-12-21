@@ -1,38 +1,44 @@
+'use strict';
 
-const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
-const path = require("path");
-const fs = require("fs");
-const { autoUpdater } = require("electron-updater");
+const { app, BrowserWindow, dialog, ipcMain } = require('electron');
+const path = require('node:path');
+const fs = require('node:fs');
+const { autoUpdater } = require('electron-updater');
 
-const DATA_ROOT = process.env.ANGELS_DATA_DIR || "D:\\AI-Companion\\ANGELS";
-const BUILD_CONFIG = require("../package.json").build || {};
+const APP_CONFIG = require('../package.json');
+const BUILD_CONFIG = APP_CONFIG.build || {};
 const PUBLISH_CONFIG = BUILD_CONFIG.publish;
-
 const RELEASE_CONFIG = Array.isArray(PUBLISH_CONFIG)
-  ? (PUBLISH_CONFIG[0] || {})
+  ? (PUBLISH_CONFIG.find(item => item && item.provider === 'github') || {})
   : (PUBLISH_CONFIG || {});
-const UPDATE_OWNER = process.env.ANGELS_UPDATE_OWNER || RELEASE_CONFIG.owner;
-const UPDATE_REPO = process.env.ANGELS_UPDATE_REPO || RELEASE_CONFIG.repo;
 
-let mainWindow;
+const UPDATE_OWNER = process.env.ANGELS_UPDATE_OWNER || RELEASE_CONFIG.owner || '';
+const UPDATE_REPO = process.env.ANGELS_UPDATE_REPO || RELEASE_CONFIG.repo || '';
+const DATA_ROOT = process.env.ANGELS_DATA_DIR || 'D:\\AI-Companion\\ANGELS';
+
+let mainWindow = null;
 let updateCheckStarted = false;
-let storageReady = true;
+let storageReady = false;
 
-try {
-  fs.mkdirSync(DATA_ROOT, { recursive: true });
-  app.setPath("userData", path.join(DATA_ROOT, "AppData"));
-  app.setPath("sessionData", path.join(DATA_ROOT, "SessionData"));
-  fs.mkdirSync(app.getPath("userData"), { recursive: true });
-  fs.mkdirSync(app.getPath("sessionData"), { recursive: true });
-} catch (error) {
-  storageReady = false;
-  dialog.showErrorBox(
-    "ANGELS storage location unavailable",
-    "ANGELS is configured to keep its persistent data on D:\\AI-Companion\\ANGELS. " +
-    "That location could not be created. Connect the D: drive or set ANGELS_DATA_DIR.\\n\\n" +
-    String(error)
-  );
-  app.quit();
+function initialiseStorage() {
+  try {
+    fs.mkdirSync(DATA_ROOT, { recursive: true });
+    const userDataPath = path.join(DATA_ROOT, 'AppData');
+    const sessionDataPath = path.join(DATA_ROOT, 'SessionData');
+    fs.mkdirSync(userDataPath, { recursive: true });
+    fs.mkdirSync(sessionDataPath, { recursive: true });
+    app.setPath('userData', userDataPath);
+    app.setPath('sessionData', sessionDataPath);
+    storageReady = true;
+  } catch (error) {
+    dialog.showErrorBox(
+      'ANGELS storage location unavailable',
+      'ANGELS could not create its data folders at D:\\AI-Companion\\ANGELS. ' +
+      'Connect the D: drive or set ANGELS_DATA_DIR to an available folder.\n\n' +
+      String(error && error.message ? error.message : error)
+    );
+    app.quit();
+  }
 }
 
 function createWindow() {
@@ -42,99 +48,113 @@ function createWindow() {
     minWidth: 980,
     minHeight: 680,
     show: false,
-    backgroundColor: "#f2f2f7",
-    title: "ANGELS Project Hub",
-    icon: path.join(__dirname, "..", "assets", "icon.ico"),
+    backgroundColor: '#f2f2f7',
+    title: 'ANGELS Project Hub',
+    icon: path.join(__dirname, '..', 'assets', 'icon.ico'),
     autoHideMenuBar: true,
     webPreferences: {
-      preload: path.join(__dirname, "preload.js"),
+      preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
     }
   });
 
-  mainWindow.loadFile(path.join(__dirname, "..", "index.html"));
-  mainWindow.once("ready-to-show", () => mainWindow.show());
-  mainWindow.on("closed", () => { mainWindow = null; });
+  mainWindow.loadFile(path.join(__dirname, '..', 'index.html'));
+  mainWindow.once('ready-to-show', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+  });
+  mainWindow.on('closed', () => { mainWindow = null; });
+}
+
+function updaterConfigured() {
+  return Boolean(
+    UPDATE_OWNER && UPDATE_REPO &&
+    UPDATE_OWNER !== 'YOUR_GITHUB_USERNAME' &&
+    UPDATE_REPO !== 'YOUR_GITHUB_REPOSITORY'
+  );
 }
 
 function setupUpdater() {
+  if (!app.isPackaged || !updaterConfigured()) return;
+
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowPrerelease = false;
 
-  autoUpdater.on("update-available", async info => {
+  autoUpdater.on('update-available', async info => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
     const answer = await dialog.showMessageBox(mainWindow, {
-      type: "info",
-      buttons: ["Download update", "Not now"],
+      type: 'info',
+      buttons: ['Download update', 'Not now'],
       defaultId: 0,
       cancelId: 1,
-      title: "ANGELS update available",
+      title: 'ANGELS update available',
       message: `ANGELS ${info.version} is available.`,
-      detail: "Would you like to download and install this update? Your local project reviews and settings will be kept."
+      detail: 'Download and install this update? Your project data and settings will be kept.'
     });
-    if (answer.response === 0) autoUpdater.downloadUpdate();
+    if (answer.response === 0) {
+      try { await autoUpdater.downloadUpdate(); }
+      catch (error) { console.error('ANGELS update download failed:', error); }
+    }
   });
 
-  autoUpdater.on("update-downloaded", async info => {
+  autoUpdater.on('update-downloaded', async info => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
     const answer = await dialog.showMessageBox(mainWindow, {
-      type: "info",
-      buttons: ["Restart and update", "Later"],
+      type: 'info',
+      buttons: ['Restart and update', 'Later'],
       defaultId: 0,
       cancelId: 1,
-      title: "Update ready",
+      title: 'ANGELS update ready',
       message: `ANGELS ${info.version} has been downloaded.`,
-      detail: "Restart the app to finish installing the update."
+      detail: 'Restart ANGELS to finish installing the update.'
     });
     if (answer.response === 0) autoUpdater.quitAndInstall();
   });
 
-  autoUpdater.on("error", error => {
-    // Update checks must never prevent the app from opening.
-    console.error("ANGELS updater:", error);
+  autoUpdater.on('error', error => {
+    console.error('ANGELS updater error:', error);
   });
 
-  if (!UPDATE_OWNER || !UPDATE_REPO || UPDATE_OWNER === "YOUR_GITHUB_USERNAME") {
-  return { configured: false };
-}
-    console.log("ANGELS updater is waiting for its GitHub release repository to be configured.");
-    return;
+  if (!updateCheckStarted) {
+    updateCheckStarted = true;
+    setTimeout(() => {
+      if (!app.isQuitting) {
+        autoUpdater.checkForUpdates().catch(error => {
+          console.error('ANGELS update check failed:', error);
+        });
+      }
+    }, 3500);
   }
-
-  // electron-builder embeds the GitHub feed in resources/app-update.yml.
-  // Keep the updater on that generated feed so update metadata and signatures
-  // are validated against the same release configuration used at build time.
-  setTimeout(() => {
-    if (!updateCheckStarted) {
-      updateCheckStarted = true;
-      autoUpdater.checkForUpdates().catch(error => console.error("Update check failed:", error));
-    }
-  }, 3500);
 }
 
-app.whenReady().then(() => {
-  if (!storageReady) return;
-  app.setAppUserModelId("com.angels.projecthub");
-  createWindow();
-  setupUpdater();
-
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
-});
-
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
-});
-
-ipcMain.handle("angels:version", () => app.getVersion());
-ipcMain.handle("angels:check-updates", async () => {
-  if (UPDATE_OWNER === "YOUR_GITHUB_USERNAME") return { configured: false };
+ipcMain.handle('angels:version', () => app.getVersion());
+ipcMain.handle('angels:check-updates', async () => {
+  if (!app.isPackaged || !updaterConfigured()) return { configured: false };
   try {
     const result = await autoUpdater.checkForUpdates();
     return { configured: true, version: result?.updateInfo?.version || null };
   } catch (error) {
     return { configured: true, error: String(error) };
   }
+});
+
+app.whenReady().then(() => {
+  initialiseStorage();
+  if (!storageReady) return;
+  app.setAppUserModelId('com.angels.projecthub');
+  createWindow();
+  setupUpdater();
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+}).catch(error => {
+  console.error('ANGELS failed to initialise:', error);
+  dialog.showErrorBox('ANGELS could not start', String(error));
+  app.quit();
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
 });
